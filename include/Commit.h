@@ -33,6 +33,8 @@ public:
         const string& message,
         const map<string, string>& entries
     );
+
+    void showLog() const;
 };
 
 #endif

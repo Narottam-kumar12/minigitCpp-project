@@ -25,6 +25,7 @@ void printHelp() {
         << "  minigit hash-object <file>\n"
         << "  minigit write-tree\n"
         << "  minigit commit -m \"message\"\n"
+        << "  minigit log\n"
         << "  minigit --help\n";
 }
 
@@ -83,7 +84,8 @@ int main(int argc, char* argv[]) {
               return 1;
             }
         }
-
+    
+    //--hash-test camand
 
      if (command == "--hash-test") {
 
@@ -342,6 +344,45 @@ int main(int argc, char* argv[]) {
 
             return 1;
         }
+    }
+
+    // Log command
+
+    if (command == "log") {
+
+       if (argc != 2) {
+           cerr << "Usage: minigit log\n";
+           return 1;
+        }
+
+        fs::path repositoryPath =
+            fs::current_path();
+
+        if (
+           !fs::exists(
+               repositoryPath / ".minigit"
+            )
+        ) {
+           cerr
+               << "Not a MiniGit++ repository.\n";
+           return 1;
+        }
+
+        try {
+            Commit commit(repositoryPath);
+
+            commit.showLog();
+
+            return 0;
+         }
+        catch (const exception& error) {
+           cerr
+              << "Error: "
+               << error.what()
+               << "\n";
+
+            return 1;
+       }
     }
 
     // Init command

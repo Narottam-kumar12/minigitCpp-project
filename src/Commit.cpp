@@ -5,6 +5,7 @@
 #include <chrono>
 #include <fstream>
 #include <iomanip>
+#include <iostream>
 #include <sstream>
 #include <stdexcept>
 #include <vector>
@@ -212,4 +213,115 @@ string Commit::create(
         << "\n";
 
     return commitId;
+}
+
+void Commit::showLog() const {
+    fs::path branchPath =
+        repositoryPath
+        / ".minigit"
+        / "refs"
+        / "heads"
+        / "main";
+
+    ifstream branchFile(branchPath);
+
+    if (!branchFile) {
+        throw runtime_error(
+            "Unable to read current branch."
+        );
+    }
+
+    string currentCommit;
+    getline(branchFile, currentCommit);
+
+    if (currentCommit.empty()) {
+        cout << "No commits found.\n";
+        return;
+    }
+
+    while (!currentCommit.empty()) {
+
+        fs::path commitPath =
+            repositoryPath
+            / ".minigit"
+            / "commits"
+            / currentCommit;
+
+        ifstream commitFile(commitPath);
+
+        if (!commitFile) {
+            throw runtime_error(
+                "Commit file not found: "
+                + currentCommit
+            );
+        }
+
+        string line;
+        string treeHash;
+        string parentCommit;
+        string timestamp;
+        string message;
+
+        while (getline(commitFile, line)) {
+
+            if (line.rfind("tree ", 0) == 0) {
+                treeHash =
+                    line.substr(5);
+            }
+
+            else if (
+                line.rfind("parent ", 0) == 0
+            ) {
+                parentCommit =
+                    line.substr(7);
+            }
+
+            else if (
+                line.rfind("timestamp ", 0) == 0
+            ) {
+                timestamp =
+                    line.substr(10);
+            }
+
+            else if (
+                line.rfind("message ", 0) == 0
+            ) {
+                message =
+                    line.substr(8);
+            }
+        }
+
+        cout
+            << "commit "
+            << currentCommit
+            << "\n";
+
+        cout
+            << "Tree: "
+            << treeHash
+            << "\n";
+
+        cout
+            << "Date: "
+            << timestamp
+            << "\n";
+
+        cout
+            << "Message: "
+            << message
+            << "\n";
+
+        if (!parentCommit.empty()) {
+            cout
+                << "Parent: "
+                << parentCommit
+                << "\n";
+        }
+
+        cout
+            << "----------------------------------------\n";
+
+        currentCommit =
+            parentCommit;
+    }
 }
