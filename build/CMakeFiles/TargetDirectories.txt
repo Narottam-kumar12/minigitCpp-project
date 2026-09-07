@@ -1,0 +1,3 @@
+/Users/narattamkumar/Desktop/MiniGit++/build/CMakeFiles/minigit.dir
+/Users/narattamkumar/Desktop/MiniGit++/build/CMakeFiles/edit_cache.dir
+/Users/narattamkumar/Desktop/MiniGit++/build/CMakeFiles/rebuild_cache.dir
