@@ -18,6 +18,15 @@ add_executable(
     src/Index.cpp
     src/MerkleTree.cpp
     src/Commit.cpp
+    src/BranchManager.cpp
+    src/CommitGraph.cpp
+    src/MergeEngine.cpp
+    src/MerkleCache.cpp
+    src/CachedHasher.cpp
+    src/IncrementalMerkleTree.cpp
+    src/MerkleBenchmark.cpp
+    src/RepositoryStats.cpp
+    src/CliUtils.cpp
 )
 
 target_link_libraries(

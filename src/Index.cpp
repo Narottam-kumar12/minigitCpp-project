@@ -1,13 +1,18 @@
 #include "Index.h"
 
 #include <fstream>
-#include <iostream>
 #include <sstream>
+#include <stdexcept>
 
 using namespace std;
 
-Index::Index(const fs::path& repositoryPath) {
-    indexPath = repositoryPath / ".minigit" / "index";
+Index::Index(
+    const fs::path& repositoryPath
+) {
+    indexPath =
+        repositoryPath
+        / ".minigit"
+        / "index";
 
     load();
 }
@@ -16,7 +21,9 @@ void Index::load() {
 
     entries.clear();
 
-    ifstream file(indexPath);
+    ifstream file(
+        indexPath
+    );
 
     if (!file) {
         return;
@@ -24,27 +31,47 @@ void Index::load() {
 
     string line;
 
-    while (getline(file, line)) {
+    while (
+        getline(
+            file,
+            line
+        )
+    ) {
 
         if (line.empty()) {
             continue;
         }
 
-        stringstream ss(line);
+        stringstream ss(
+            line
+        );
 
         string hash;
         string path;
 
         ss >> hash;
 
-        getline(ss, path);
+        getline(
+            ss,
+            path
+        );
 
-        if (!path.empty() && path[0] == ' ') {
-            path.erase(0, 1);
+        if (
+            !path.empty()
+            && path[0] == ' '
+        ) {
+            path.erase(
+                0,
+                1
+            );
         }
 
-        if (!hash.empty() && !path.empty()) {
-            entries[path] = hash;
+        if (
+            !hash.empty()
+            && !path.empty()
+        ) {
+            entries[path] =
+                hash;
         }
     }
 }
@@ -54,12 +81,25 @@ void Index::add(
     const string& hash
 ) {
 
-    entries[relativePath] = hash;
+    entries[relativePath] =
+        hash;
+}
+
+void Index::replaceEntries(
+    const map<string, string>& newEntries
+) {
+
+    entries =
+        newEntries;
+
+    save();
 }
 
 void Index::save() const {
 
-    ofstream file(indexPath);
+    ofstream file(
+        indexPath
+    );
 
     if (!file) {
         throw runtime_error(
@@ -67,7 +107,10 @@ void Index::save() const {
         );
     }
 
-    for (const auto& entry : entries) {
+    for (
+        const auto& entry :
+        entries
+    ) {
 
         file
             << entry.second
@@ -77,6 +120,8 @@ void Index::save() const {
     }
 }
 
-const map<string, string>& Index::getEntries() const {
+const map<string, string>&
+Index::getEntries() const {
+
     return entries;
 }

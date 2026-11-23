@@ -1,6 +1,9 @@
 #include "Commit.h"
 #include "HashUtils.h"
 #include "MerkleTree.h"
+#include "BranchManager.h"
+#include "MerkleTree.h"
+#include "IncrementalMerkleTree.h"
 
 #include <chrono>
 #include <fstream>
@@ -22,28 +25,28 @@ Commit::Commit(
 string Commit::createTreeSnapshot(
     const map<string, string>& entries
 ) {
-
-    vector<string> hashes;
-
-    stringstream snapshot;
-
-    for (const auto& entry : entries) {
-
-        hashes.push_back(
-            entry.second
+    if (entries.empty()) {
+        throw runtime_error(
+            "Cannot create tree snapshot from empty index."
         );
-
-        snapshot
-            << entry.second
-            << " "
-            << entry.first
-            << "\n";
     }
 
-    MerkleTree tree;
+    // ----------------------------------
+    // Build optimized incremental Merkle tree
+    // ----------------------------------
+
+    IncrementalMerkleTree tree(
+        repositoryPath
+    );
 
     string rootHash =
-        tree.build(hashes);
+        tree.build(
+            entries
+        );
+
+    // ----------------------------------
+    // Persist path -> object hash snapshot
+    // ----------------------------------
 
     fs::path treePath =
         repositoryPath
@@ -63,41 +66,77 @@ string Commit::createTreeSnapshot(
             );
         }
 
-        file << snapshot.str();
+        for (
+            const auto& entry :
+            entries
+        ) {
+            file
+                << entry.second
+                << " "
+                << entry.first
+                << "\n";
+        }
     }
+
+    // ----------------------------------
+    // Show optimization statistics
+    // ----------------------------------
+
+    const IncrementalMerkleStats& stats =
+        tree.getStats();
+
+    cout
+        << "\nIncremental Merkle Snapshot\n"
+        << "---------------------------\n";
+
+    cout
+        << "Merkle root              : "
+        << rootHash
+        << "\n";
+
+    cout
+        << "Leaves checked           : "
+        << stats.leavesChecked
+        << "\n";
+
+    cout
+        << "Leaf nodes reused        : "
+        << stats.leafNodesReused
+        << "\n";
+
+    cout
+        << "Leaf nodes recomputed    : "
+        << stats.leafNodesRecomputed
+        << "\n";
+
+    cout
+        << "Internal nodes reused    : "
+        << stats.internalNodesReused
+        << "\n";
+
+    cout
+        << "Internal nodes recomputed: "
+        << stats.internalNodesRecomputed
+        << "\n";
+
+    cout
+        << "Build time               : "
+        << stats.buildTimeMs
+        << " ms\n";
 
     return rootHash;
 }
 
+
 string Commit::getParentCommit() const {
-
-    fs::path branchPath =
+    BranchManager branchManager(
         repositoryPath
-        / ".minigit"
-        / "refs"
-        / "heads"
-        / "main";
-
-    ifstream file(
-        branchPath
     );
 
-    if (!file) {
-        return "";
-    }
-
-    string parentCommit;
-
-    getline(
-        file,
-        parentCommit
-    );
-
-    return parentCommit;
+    return branchManager.getCurrentCommit();
 }
 
 string Commit::getCurrentTimestamp() const {
-
     auto now =
         chrono::system_clock::now();
 
@@ -121,9 +160,7 @@ string Commit::create(
     const string& message,
     const map<string, string>& entries
 ) {
-
     if (entries.empty()) {
-
         throw runtime_error(
             "Nothing to commit."
         );
@@ -179,7 +216,6 @@ string Commit::create(
     );
 
     if (!commitFile) {
-
         throw runtime_error(
             "Unable to create commit."
         );
@@ -190,64 +226,41 @@ string Commit::create(
 
     commitFile.close();
 
-    fs::path branchPath =
+    BranchManager branchManager(
         repositoryPath
-        / ".minigit"
-        / "refs"
-        / "heads"
-        / "main";
-
-    ofstream branchFile(
-        branchPath
     );
 
-    if (!branchFile) {
-
-        throw runtime_error(
-            "Unable to update branch."
-        );
-    }
-
-    branchFile
-        << commitId
-        << "\n";
+    branchManager.updateCurrentBranch(
+        commitId
+    );
 
     return commitId;
 }
 
 void Commit::showLog() const {
-    fs::path branchPath =
+    BranchManager branchManager(
         repositoryPath
-        / ".minigit"
-        / "refs"
-        / "heads"
-        / "main";
+    );
 
-    ifstream branchFile(branchPath);
-
-    if (!branchFile) {
-        throw runtime_error(
-            "Unable to read current branch."
-        );
-    }
-
-    string currentCommit;
-    getline(branchFile, currentCommit);
+    string currentCommit =
+        branchManager.getCurrentCommit();
 
     if (currentCommit.empty()) {
-        cout << "No commits found.\n";
+        cout
+            << "No commits found.\n";
         return;
     }
 
     while (!currentCommit.empty()) {
-
         fs::path commitPath =
             repositoryPath
             / ".minigit"
             / "commits"
             / currentCommit;
 
-        ifstream commitFile(commitPath);
+        ifstream commitFile(
+            commitPath
+        );
 
         if (!commitFile) {
             throw runtime_error(
@@ -262,29 +275,45 @@ void Commit::showLog() const {
         string timestamp;
         string message;
 
-        while (getline(commitFile, line)) {
-
-            if (line.rfind("tree ", 0) == 0) {
+        while (
+            getline(
+                commitFile,
+                line
+            )
+        ) {
+            if (
+                line.rfind(
+                    "tree ",
+                    0
+                ) == 0
+            ) {
                 treeHash =
                     line.substr(5);
             }
 
             else if (
-                line.rfind("parent ", 0) == 0
+               line.rfind("parent ", 0) == 0
+               && parentCommit.empty()
             ) {
-                parentCommit =
-                    line.substr(7);
+                  parentCommit =
+                   line.substr(7);
             }
 
             else if (
-                line.rfind("timestamp ", 0) == 0
+                line.rfind(
+                    "timestamp ",
+                    0
+                ) == 0
             ) {
                 timestamp =
                     line.substr(10);
             }
 
             else if (
-                line.rfind("message ", 0) == 0
+                line.rfind(
+                    "message ",
+                    0
+                ) == 0
             ) {
                 message =
                     line.substr(8);
@@ -324,4 +353,95 @@ void Commit::showLog() const {
         currentCommit =
             parentCommit;
     }
+}
+
+string Commit::createMergeCommit(
+    const string& message,
+    const map<string, string>& entries,
+    const string& firstParent,
+    const string& secondParent
+) {
+    if (entries.empty()) {
+        throw runtime_error(
+            "Cannot create empty merge commit."
+        );
+    }
+
+    string treeHash =
+        createTreeSnapshot(
+            entries
+        );
+
+    string timestamp =
+        getCurrentTimestamp();
+
+    stringstream commitData;
+
+    commitData
+        << "tree "
+        << treeHash
+        << "\n";
+
+    if (!firstParent.empty()) {
+        commitData
+            << "parent "
+            << firstParent
+            << "\n";
+    }
+
+    if (!secondParent.empty()) {
+        commitData
+            << "parent "
+            << secondParent
+            << "\n";
+    }
+
+    commitData
+        << "timestamp "
+        << timestamp
+        << "\n";
+
+    commitData
+        << "message "
+        << message
+        << "\n";
+
+    string commitContent =
+        commitData.str();
+
+    string commitId =
+        HashUtils::hashString(
+            commitContent
+        );
+
+    fs::path commitPath =
+        repositoryPath
+        / ".minigit"
+        / "commits"
+        / commitId;
+
+    ofstream commitFile(
+        commitPath
+    );
+
+    if (!commitFile) {
+        throw runtime_error(
+            "Unable to create merge commit."
+        );
+    }
+
+    commitFile
+        << commitContent;
+
+    commitFile.close();
+
+    BranchManager branchManager(
+        repositoryPath
+    );
+
+    branchManager.updateCurrentBranch(
+        commitId
+    );
+
+    return commitId;
 }

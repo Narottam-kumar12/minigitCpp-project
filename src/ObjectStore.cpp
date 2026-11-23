@@ -3,31 +3,86 @@
 
 #include <fstream>
 #include <iostream>
-#include <sstream>
 #include <stdexcept>
 
 using namespace std;
 
-ObjectStore::ObjectStore(const fs::path& repositoryPath) {
-    objectsPath = repositoryPath / ".minigit" / "objects";
+ObjectStore::ObjectStore(
+    const fs::path& repositoryPath
+) {
+    objectsPath =
+        repositoryPath
+        / ".minigit"
+        / "objects";
 }
 
-bool ObjectStore::objectExists(const string& hash) const {
-    return fs::exists(objectsPath / hash);
+bool ObjectStore::objectExists(
+    const string& hash
+) const {
+    return fs::exists(
+        objectsPath / hash
+    );
 }
 
-string ObjectStore::storeFile(const fs::path& filePath) {
-
+string ObjectStore::storeFile(
+    const fs::path& filePath
+) {
     if (!fs::exists(filePath)) {
         throw runtime_error(
-            "File does not exist: " + filePath.string()
+            "File does not exist: "
+            + filePath.string()
         );
     }
 
     if (!fs::is_regular_file(filePath)) {
         throw runtime_error(
-            "Not a regular file: " + filePath.string()
+            "Not a regular file: "
+            + filePath.string()
         );
+    }
+
+    // Compute SHA-256 normally.
+    string hash =
+        HashUtils::hashFile(
+            filePath.string()
+        );
+
+    // Reuse common storage logic.
+    return storeFileWithHash(
+        filePath,
+        hash
+    );
+}
+
+string ObjectStore::storeFileWithHash(
+    const fs::path& filePath,
+    const string& hash
+) {
+    if (!fs::exists(filePath)) {
+        throw runtime_error(
+            "File does not exist: "
+            + filePath.string()
+        );
+    }
+
+    if (!fs::is_regular_file(filePath)) {
+        throw runtime_error(
+            "Not a regular file: "
+            + filePath.string()
+        );
+    }
+
+    fs::path objectPath =
+        objectsPath / hash;
+
+    // Same content already stored.
+    if (fs::exists(objectPath)) {
+        cout
+            << "Object already exists: "
+            << hash
+            << "\n";
+
+        return hash;
     }
 
     ifstream inputFile(
@@ -37,31 +92,9 @@ string ObjectStore::storeFile(const fs::path& filePath) {
 
     if (!inputFile) {
         throw runtime_error(
-            "Unable to open file: " + filePath.string()
+            "Unable to open file: "
+            + filePath.string()
         );
-    }
-
-    stringstream buffer;
-
-    buffer << inputFile.rdbuf();
-
-    string content = buffer.str();
-
-    string hash =
-        HashUtils::hashString(content);
-
-    fs::path objectPath =
-        objectsPath / hash;
-
-    // Same object already stored
-    if (fs::exists(objectPath)) {
-
-        cout
-            << "Object already exists: "
-            << hash
-            << "\n";
-
-        return hash;
     }
 
     ofstream objectFile(
@@ -75,10 +108,10 @@ string ObjectStore::storeFile(const fs::path& filePath) {
         );
     }
 
-    objectFile.write(
-        content.data(),
-        content.size()
-    );
+    // Directly copy file content.
+    // No SHA-256 is recomputed here.
+    objectFile
+        << inputFile.rdbuf();
 
     objectFile.close();
 
@@ -88,4 +121,52 @@ string ObjectStore::storeFile(const fs::path& filePath) {
         << "\n";
 
     return hash;
+}
+
+void ObjectStore::restoreObject(
+    const string& hash,
+    const fs::path& destinationPath
+) const {
+    fs::path objectPath =
+        objectsPath / hash;
+
+    if (!fs::exists(objectPath)) {
+        throw runtime_error(
+            "Object not found: "
+            + hash
+        );
+    }
+
+    if (destinationPath.has_parent_path()) {
+        fs::create_directories(
+            destinationPath.parent_path()
+        );
+    }
+
+    ifstream objectFile(
+        objectPath,
+        ios::binary
+    );
+
+    if (!objectFile) {
+        throw runtime_error(
+            "Unable to read object: "
+            + hash
+        );
+    }
+
+    ofstream outputFile(
+        destinationPath,
+        ios::binary
+    );
+
+    if (!outputFile) {
+        throw runtime_error(
+            "Unable to restore file: "
+            + destinationPath.string()
+        );
+    }
+
+    outputFile
+        << objectFile.rdbuf();
 }

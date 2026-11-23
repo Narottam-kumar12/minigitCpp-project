@@ -1,69 +1,31 @@
-# Prerequisites
-*.d
 
-# Compiled Object files
-*.slo
-*.lo
-*.o
-*.obj
-
-# Precompiled Headers
-*.gch
-*.pch
-
-# Linker files
-*.ilk
-
-# Debugger Files
-*.pdb
-
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
-*.so.*
-
-
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
-*.lai
-*.la
-*.a
-*.lib
-
-# Executables
-*.exe
-*.out
-*.app
-
-# Build directories
+# CMake build files
 build/
-Build/
-build-*/
+cmake-build-*/
 
-# CMake generated files
-CMakeFiles/
-CMakeCache.txt
-cmake_install.cmake
-Makefile
-install_manifest.txt
-compile_commands.json
+# MiniGit++ runtime repository data
+.minigit/
 
-# Temporary files
-*.tmp
-*.log
-*.bak
-*.swp
+# Python virtual environments
+.venv/
+venv/
+.benchmark-venv/
 
-# vcpkg
-vcpkg_installed/
+# Python generated files
+__pycache__/
+*.pyc
 
-# debug information files
-*.dwo
+# Benchmark output and generated workspaces
+benchmark_results/
+benchmark_workspace/
+benchmark_repeated_workspace/
+benchmark_vs_git_workspace/
+benchmark_vs_git_workspace_old/
 
-# test output & cache
-Testing/
-.cache/
+# Generated test repositories
+demo-repo/
+demo2-repo/
+final_test_repo/
+
+# macOS
+.DS_Store
